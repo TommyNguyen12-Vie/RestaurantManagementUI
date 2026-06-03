@@ -4,6 +4,7 @@ import { MyUserContext } from "../../configs/Contexts";
 import { Navigate, useLocation } from "react-router-dom";
 import { authApis, endpoints } from "../../configs/Apis";
 import MySpinner from "../../components/MySpinner";
+import moment from "moment";
 
 const Orders = () => {
     const user = useContext(MyUserContext);
@@ -142,7 +143,7 @@ const Orders = () => {
                             return (
                                 <tr key={orderId || idx}>
                                     <td>#{orderId}</td>
-                                    <td>{o.createdDate || "Vừa xong"}</td>
+                                    <td>{o.createdDate ? moment(o.createdDate).format("DD/MM/YYYY HH:mm") : "Vừa xong"}</td>
                                     <td className="fw-bold text-danger">{totalAmount.toLocaleString("vi-VN")} VNĐ</td>
                                     <td>
                                         {o.status === "PAID" ? (

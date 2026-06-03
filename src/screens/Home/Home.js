@@ -169,7 +169,7 @@ const Home = () => {
                                             {d.price ? d.price.toLocaleString("vi-VN") : 0} VNĐ
                                         </Card.Text>
                                         <Card.Text className="text-muted small">
-                                            <i className="fa fa-clock-o"></i> Chờ {d.prepareTime} phút
+                                            <i className="fa fa-clock-o"></i> Thời gian chuẩn bị: {d.prepareTime} phút
                                         </Card.Text>
                                         <div className="mt-auto d-flex justify-content-between">
                                             <Link to={`/dishes/${d.id}`} state={{ dish: d }} className="btn btn-outline-primary btn-sm">Xem chi tiết</Link>

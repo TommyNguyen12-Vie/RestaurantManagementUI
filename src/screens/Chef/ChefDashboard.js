@@ -38,25 +38,26 @@ const ChefDashboard = () => {
     const [selectedIngredients, setSelectedIngredients] = useState([]);
     const [kw, setKw] = useState("");
 
-    // Add ingredient states
+  
     const [showAddIngredientModal, setShowAddIngredientModal] = useState(false);
     const [newIngredient, setNewIngredient] = useState({ name: "", unit: "" });
     const [loadingAddIngredient, setLoadingAddIngredient] = useState(false);
     const [ingredientQuantities, setIngredientQuantities] = useState({});
     
-    // Set ingredients states
+  
     const [showSetIngredientsModal, setShowSetIngredientsModal] = useState(false);
+    const [ingredientSearchKw, setIngredientSearchKw] = useState("");
     const [selectedDishForIngredients, setSelectedDishForIngredients] = useState(null);
     const [loadingSetIngredients, setLoadingSetIngredients] = useState(false);
 
-    // Stats states
+   
     const [statType, setStatType] = useState("REVENUE");
     const [statTime, setStatTime] = useState("WEEK");
     const [statYear, setStatYear] = useState(new Date().getFullYear());
     const [statData, setStatData] = useState(null);
     const [loadingStats, setLoadingStats] = useState(false);
 
-    // Form states
+    
     const [editingDishId, setEditingDishId] = useState(null);
     const [dish, setDish] = useState({
         "name": "",
@@ -82,22 +83,22 @@ const ChefDashboard = () => {
         const checkApprovalAndLoadData = async () => {
             if (user !== null && user.userRole === "ROLE_CHEF") {
                 try {
-                    // Check if chef is approved
+                   
                     let resChef = await Apis.get(endpoints['chef-details'](user.id));
                     setIsApproved(resChef.data.approved);
 
                     if (resChef.data.approved) {
-                        // Load categories for the dropdown
+                        
                         let resCates = await Apis.get(endpoints['categories']);
                         setCategories(resCates.data);
                         if (resCates.data.length > 0) {
                             setDish(current => ({ ...current, categoryId: resCates.data[0].id }));
                         }
 
-                        // Load ingredients (yêu cầu auth)
+                    
                         await loadIngredients();
 
-                        // Load chef's dishes
+                      
                         let resDishes = await Apis.get(`${endpoints['dishes']}?chefId=${user.id}`);
                         setMyDishes(resDishes.data);
                     }
@@ -153,7 +154,7 @@ const ChefDashboard = () => {
                 alert("Đã thêm nguyên liệu thành công!");
                 setNewIngredient({ name: "", unit: "" });
                 setShowAddIngredientModal(false);
-                await loadIngredients(); // refresh the list
+                await loadIngredients(); 
             }
         } catch (ex) {
             console.error(ex);
@@ -193,7 +194,7 @@ const ChefDashboard = () => {
             "prepareTime": d.prepareTime,
             "categoryId": d.categoryId?.id || (categories.length > 0 ? categories[0].id : "")
         });
-        // Scroll to form
+       
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -210,11 +211,26 @@ const ChefDashboard = () => {
         setMsg("");
     };
 
-    const openSetIngredients = (dish) => {
+    const openSetIngredients = async (dish) => {
         setSelectedDishForIngredients(dish);
         setSelectedIngredients([]);
         setIngredientQuantities({});
         setShowSetIngredientsModal(true);
+        
+        try {
+            let res = await authApis().get(endpoints['dish-details-get'](dish.id));
+            let selectedIds = [];
+            let quantities = {};
+            res.data.forEach(detail => {
+                let ingId = detail.ingredientId.id;
+                selectedIds.push(ingId);
+                quantities[ingId] = detail.quantity;
+            });
+            setSelectedIngredients(selectedIds);
+            setIngredientQuantities(quantities);
+        } catch (ex) {
+            console.error("Failed to load dish details", ex);
+        }
     };
 
     const addDish = async (e) => {
@@ -322,39 +338,7 @@ const ChefDashboard = () => {
         };
     };
 
-    const processDishChartData = () => {
-        if (!statData || statData.length === 0) return null;
 
-        let aggregatedData = {};
-
-        statData.forEach(item => {
-            let dishName = item.dishName;
-            let val = statType === "REVENUE" ? item.revenue : item.quantity;
-
-            if (aggregatedData[dishName]) {
-                aggregatedData[dishName] += val;
-            } else {
-                aggregatedData[dishName] = val;
-            }
-        });
-
-        let sortedEntries = Object.entries(aggregatedData).sort((a, b) => b[1] - a[1]);
-        let labels = sortedEntries.map(e => e[0]);
-        let dataValues = sortedEntries.map(e => e[1]);
-
-        return {
-            labels,
-            datasets: [
-                {
-                    label: statType === "REVENUE" ? 'Doanh thu theo món (VNĐ)' : 'Số lượng bán theo món (Phần)',
-                    data: dataValues,
-                    backgroundColor: 'rgba(54, 162, 235, 0.6)',
-                    borderColor: 'rgb(54, 162, 235)',
-                    borderWidth: 1
-                }
-            ]
-        };
-    };
 
     return (
         <Container className="mt-4 position-relative mb-5">
@@ -538,7 +522,7 @@ const ChefDashboard = () => {
                                                 <h5 className="text-center text-muted mb-3">
                                                     {statType === "REVENUE"
                                                         ? `Biểu đồ Doanh thu nhà hàng (Theo ${statTime === "MONTH" ? "Tháng" : statTime === "WEEK" ? "Tuần" : "Ngày"}) năm ${statYear}`
-                                                        : `Biểu đồ Số lượng Món ăn được đặt năm ${statYear}`}
+                                                        : `Biểu đồ Số lượng Món ăn được đặt (Theo ${statTime === "MONTH" ? "Tháng" : statTime === "WEEK" ? "Tuần" : "Ngày"}) năm ${statYear}`}
                                                 </h5>
                                                 <div style={{ height: '400px' }}>
                                                     {statType === "REVENUE" ? (
@@ -554,12 +538,20 @@ const ChefDashboard = () => {
                                                         />
                                                     ) : (
                                                         <Bar
-                                                            data={processDishChartData()}
+                                                            data={processTimeChartData()}
                                                             options={{
                                                                 responsive: true,
                                                                 maintainAspectRatio: false,
                                                                 plugins: {
                                                                     legend: { position: 'top' },
+                                                                },
+                                                                scales: {
+                                                                    y: {
+                                                                        ticks: {
+                                                                            precision: 0,
+                                                                            stepSize: 1
+                                                                        }
+                                                                    }
                                                                 }
                                                             }}
                                                         />
@@ -650,8 +642,15 @@ const ChefDashboard = () => {
                             + Tạo nguyên liệu mới vào kho
                         </Button>
                     </div>
+                    <Form.Control
+                        type="text"
+                        placeholder="Nhập tên nguyên liệu để tìm kiếm nhanh..."
+                        value={ingredientSearchKw}
+                        onChange={e => setIngredientSearchKw(e.target.value)}
+                        className="mb-3 border-info"
+                    />
                     <div className="border p-3 rounded bg-light" style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                        {ingredients.map(ing => (
+                        {ingredients.filter(ing => ing.name.toLowerCase().includes(ingredientSearchKw.toLowerCase())).map(ing => (
                             <div key={ing.id} className="d-flex align-items-center mb-3 p-2 bg-white border rounded shadow-sm">
                                 <Form.Check
                                     type="checkbox"

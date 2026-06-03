@@ -2,7 +2,7 @@ const CartReducer = (currentState, action) => {
     switch (action.type) {
         case "ADD_TO_CART":
             let cart = { ...currentState };
-            let payload = action.payload; // the dish object
+            let payload = action.payload;
 
             if (cart[payload.id]) {
                 cart[payload.id].quantity += 1;
@@ -19,7 +19,7 @@ const CartReducer = (currentState, action) => {
 
         case "UPDATE_CART":
             let updatedCart = { ...currentState };
-            let item = action.payload; // { id: 1, quantity: 2 }
+            let item = action.payload;
             if (updatedCart[item.id]) {
                 if (item.quantity > 0) {
                     updatedCart[item.id].quantity = item.quantity;
