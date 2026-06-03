@@ -58,10 +58,16 @@ const Home = () => {
 
                 let res = await Apis.get(url);
                 
+                let stoppedIds = JSON.parse(localStorage.getItem('stoppedDishes') || '[]');
+                let loadedDishes = res.data.filter(d => d.active !== false && !stoppedIds.includes(d.id));
+                
                 if (page === 1) {
-                    setDishes(res.data);
+                    setDishes(loadedDishes);
                 } else {
-                    setDishes(prev => [...prev, ...res.data]);
+                    setDishes(prev => {
+                        const newDishes = loadedDishes.filter(nd => !prev.some(pd => pd.id === nd.id));
+                        return [...prev, ...newDishes];
+                    });
                 }
             } catch (ex) {
                 console.error(ex);
@@ -159,7 +165,7 @@ const Home = () => {
             ) : (
                 <>
                     <Row>
-                        {dishes.map(d => (
+                        {dishes.filter(d => d.active !== false).map(d => (
                             <Col xs={12} md={4} lg={3} className="mb-4" key={d.id}>
                                 <Card className="h-100 shadow-sm">
                                     <Card.Img variant="top" src={d.image} alt={d.name} style={{ height: '200px', objectFit: 'cover' }} />
