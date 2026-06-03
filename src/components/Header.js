@@ -4,6 +4,8 @@ import Apis, { endpoints } from "../configs/Apis";
 import { Link, useNavigate } from "react-router-dom";
 import { MyCartContext, MyDispatchContext, MyUserContext } from "../configs/Contexts";
 
+import cookies from "react-cookies";
+
 const Header = () => {
     const [categories, setCategories] = useState([]);
     const [kw, setKw] = useState("");
@@ -17,7 +19,9 @@ const Header = () => {
     const logout = () => {
         dispatch({
             "type": "logout"
-        })
+        });
+        cookies.remove("user");
+        cookies.remove("token");
     }
 
     const loadCates = async () => {
@@ -69,7 +73,7 @@ const Header = () => {
                 </Link>
                 {user.userRole === "ROLE_CHEF" && (
                     <Link to="/chef" className="nav-link text-primary">
-                        👨‍🍳 Quản Lí Thực Đơn
+                         Quản Lí Thực Đơn
                     </Link>
                 )}
                 <Button variant="info" onClick={logout}>Đăng xuất</Button>

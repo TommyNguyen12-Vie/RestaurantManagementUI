@@ -1,8 +1,9 @@
-import { useContext, useState } from "react";
-import { Alert, Button, Container, Form, Row, Col } from "react-bootstrap";
+import { useContext, useState, useEffect } from "react";
+import { Alert, Button, Container, Form, Row, Col, Table, Badge } from "react-bootstrap";
 import { authApis, endpoints } from "../../configs/Apis";
 import { MyUserContext } from "../../configs/Contexts";
 import { Navigate } from "react-router-dom";
+import moment from "moment";
 
 const Reservation = () => {
     const user = useContext(MyUserContext);
@@ -12,6 +13,22 @@ const Reservation = () => {
     const [loading, setLoading] = useState(false);
     const [msg, setMsg] = useState(null);
     const [error, setError] = useState(null);
+    const [recentReservations, setRecentReservations] = useState([]);
+
+    const loadReservations = async () => {
+        try {
+            let res = await authApis().get(endpoints['reservation']);
+            setRecentReservations(res.data);
+        } catch (ex) {
+            console.error("Lỗi khi tải danh sách đặt bàn", ex);
+        }
+    };
+
+    useEffect(() => {
+        if (user !== null) {
+            loadReservations();
+        }
+    }, [user]);
 
     if (user === null) {
         return <Navigate to="/login" />
@@ -42,6 +59,10 @@ const Reservation = () => {
 
             if (res.status === 201 || res.status === 200) {
                 setMsg("Đặt bàn thành công! Chúng tôi sẽ liên hệ lại với bạn sớm nhất.");
+                
+                // Refresh list from server
+                loadReservations();
+
                 setNumberOfPeople(1);
                 setReservationDate("");
                 setReservationTime("");
@@ -116,6 +137,30 @@ const Reservation = () => {
                     </Button>
                 </div>
             </Form>
+
+            {recentReservations.length > 0 && (
+                <div className="mt-5 shadow p-4 rounded bg-white">
+                    <h4 className="text-success mb-3">Lịch sử đặt bàn của bạn</h4>
+                    <Table striped bordered hover responsive>
+                        <thead className="table-success">
+                            <tr>
+                                <th>Số người</th>
+                                <th>Thời gian đặt</th>
+                                <th>Thời gian đến</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {recentReservations.map((r, idx) => (
+                                <tr key={idx}>
+                                    <td>{r.numberOfPeople} người</td>
+                                    <td className="text-muted small">{moment(r.createdDate).format("DD/MM/YYYY HH:mm")}</td>
+                                    <td className="fw-bold">{moment(r.arrivalDate).format("DD/MM/YYYY HH:mm")}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </Table>
+                </div>
+            )}
         </Container>
     );
 }

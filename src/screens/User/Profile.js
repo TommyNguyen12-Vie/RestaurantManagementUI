@@ -109,7 +109,7 @@ const Profile = () => {
                         style={{ width: '150px', height: '150px', objectFit: 'cover' }} 
                     />
                     <h5 className="mt-3 text-primary">@{profile?.username}</h5>
-                    <p className="text-muted">{profile?.userRole === "ROLE_CHEF" ? "👨‍🍳 Đầu Bếp" : "🧑 Khách Hàng"}</p>
+                    <p className="text-muted">{profile?.userRole === "ROLE_CHEF" ? " Đầu Bếp" : " Khách Hàng"}</p>
                     
                     <Form.Group className="mt-3">
                         <Form.Label className="btn btn-outline-info btn-sm">

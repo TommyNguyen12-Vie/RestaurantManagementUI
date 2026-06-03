@@ -11,7 +11,7 @@ const DishDetails = () => {
     const location = useLocation();
     const nav = useNavigate();
     const [dish, setDish] = useState(location.state?.dish || null);
-    const [ingredients, setIngredients] = useState([]);
+    const [dishDetails, setDishDetails] = useState([]);
     const [comments, setComments] = useState([]);
     const [commentContent, setCommentContent] = useState("");
     const [rating, setRating] = useState(5);
@@ -27,6 +27,13 @@ const DishDetails = () => {
                 setComments(cmtRes.data);
             } catch (ex) {
                 console.error(ex);
+            }
+
+            try {
+                let detailsRes = await authApis().get(endpoints['dish-details-get'](id));
+                setDishDetails(detailsRes.data);
+            } catch (ex) {
+                console.error("Không thể lấy chi tiết nguyên liệu", ex);
             }
         }
         
@@ -49,6 +56,10 @@ const DishDetails = () => {
         e.preventDefault();
         if (!user) {
             alert("Vui lòng đăng nhập để bình luận!");
+            return;
+        }
+        if (!commentContent || commentContent.trim() === "") {
+            alert("Vui lòng nhập nội dung bình luận!");
             return;
         }
 
@@ -98,6 +109,19 @@ const DishDetails = () => {
                     <p className="text-muted"><i className="fa fa-clock-o"></i> Thời gian chuẩn bị: {dish.prepareTime} phút</p>
                     <hr />
                     <p>{dish.description || "Chưa có mô tả chi tiết cho món ăn này."}</p>
+                    
+                    {dishDetails.length > 0 && (
+                        <div className="mt-4">
+                            <h5 className="text-secondary">Nguyên liệu gồm có:</h5>
+                            <div className="d-flex flex-wrap gap-2 mt-2">
+                                {dishDetails.map(detail => (
+                                    <span key={detail.id} className="badge bg-light text-dark border border-secondary p-2">
+                                        {detail.ingredientId.name} ({detail.quantity} {detail.ingredientId.unit})
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                     
                     <div className="mt-4 d-flex gap-3">
                         <Button variant="success" size="lg" onClick={addToCart}>
