@@ -37,27 +37,28 @@ const ChefDashboard = () => {
     const [ingredients, setIngredients] = useState([]);
     const [selectedIngredients, setSelectedIngredients] = useState([]);
     const [kw, setKw] = useState("");
+    const [page, setPage] = useState(1);
 
-  
+
     const [showAddIngredientModal, setShowAddIngredientModal] = useState(false);
     const [newIngredient, setNewIngredient] = useState({ name: "", unit: "" });
     const [loadingAddIngredient, setLoadingAddIngredient] = useState(false);
     const [ingredientQuantities, setIngredientQuantities] = useState({});
-    
-  
+
+
     const [showSetIngredientsModal, setShowSetIngredientsModal] = useState(false);
     const [ingredientSearchKw, setIngredientSearchKw] = useState("");
     const [selectedDishForIngredients, setSelectedDishForIngredients] = useState(null);
     const [loadingSetIngredients, setLoadingSetIngredients] = useState(false);
 
-   
+
     const [statType, setStatType] = useState("REVENUE");
     const [statTime, setStatTime] = useState("WEEK");
     const [statYear, setStatYear] = useState(new Date().getFullYear());
     const [statData, setStatData] = useState(null);
     const [loadingStats, setLoadingStats] = useState(false);
 
-    
+
     const [editingDishId, setEditingDishId] = useState(null);
     const [dish, setDish] = useState({
         "name": "",
@@ -83,24 +84,41 @@ const ChefDashboard = () => {
         const checkApprovalAndLoadData = async () => {
             if (user !== null && user.userRole === "ROLE_CHEF") {
                 try {
-                   
+
                     let resChef = await Apis.get(endpoints['chef-details'](user.id));
                     setIsApproved(resChef.data.approved);
 
                     if (resChef.data.approved) {
-                        
+
                         let resCates = await Apis.get(endpoints['categories']);
                         setCategories(resCates.data);
                         if (resCates.data.length > 0) {
                             setDish(current => ({ ...current, categoryId: resCates.data[0].id }));
                         }
 
-                    
+
                         await loadIngredients();
 
-                      
-                        let resDishes = await Apis.get(`${endpoints['dishes']}?chefId=${user.id}`);
-                        setMyDishes(resDishes.data);
+
+                        try {
+                            let resDishes = await Apis.get(`${endpoints['dishes']}?chefId=${user.id}&page=${page}`);
+                            let stoppedIds = JSON.parse(localStorage.getItem('stoppedDishes') || '[]');
+                            
+                            let loadedDishes = resDishes.data.map(d => {
+                                if (stoppedIds.includes(d.id)) {
+                                    return { ...d, active: false };
+                                }
+                                return d;
+                            });
+                
+                            if (page === 1) {
+                                setMyDishes(loadedDishes);
+                            } else {
+                                setMyDishes(current => [...current, ...loadedDishes]);
+                            }
+                        } catch (ex) {
+                            console.error(ex);
+                        }
                     }
                 } catch (ex) {
                     console.error(ex);
@@ -112,7 +130,7 @@ const ChefDashboard = () => {
             }
         }
         checkApprovalAndLoadData();
-    }, [user]);
+    }, [user, page]);
 
     if (user === null || user.userRole !== "ROLE_CHEF") {
         return <Navigate to="/" />
@@ -129,17 +147,17 @@ const ChefDashboard = () => {
     const handleIngredientChange = (e, id) => {
         if (e.target.checked) {
             setSelectedIngredients([...selectedIngredients, id]);
-            setIngredientQuantities({...ingredientQuantities, [id]: 1});
+            setIngredientQuantities({ ...ingredientQuantities, [id]: 1 });
         } else {
             setSelectedIngredients(selectedIngredients.filter(ingId => ingId !== id));
-            const newQuantities = {...ingredientQuantities};
+            const newQuantities = { ...ingredientQuantities };
             delete newQuantities[id];
             setIngredientQuantities(newQuantities);
         }
     }
 
     const handleQuantityChange = (val, id) => {
-        setIngredientQuantities({...ingredientQuantities, [id]: val});
+        setIngredientQuantities({ ...ingredientQuantities, [id]: val });
     }
 
     const submitNewIngredient = async () => {
@@ -154,7 +172,7 @@ const ChefDashboard = () => {
                 alert("Đã thêm nguyên liệu thành công!");
                 setNewIngredient({ name: "", unit: "" });
                 setShowAddIngredientModal(false);
-                await loadIngredients(); 
+                await loadIngredients();
             }
         } catch (ex) {
             console.error(ex);
@@ -194,7 +212,7 @@ const ChefDashboard = () => {
             "prepareTime": d.prepareTime,
             "categoryId": d.categoryId?.id || (categories.length > 0 ? categories[0].id : "")
         });
-       
+
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -216,7 +234,7 @@ const ChefDashboard = () => {
         setSelectedIngredients([]);
         setIngredientQuantities({});
         setShowSetIngredientsModal(true);
-        
+
         try {
             let res = await authApis().get(endpoints['dish-details-get'](dish.id));
             let selectedIds = [];
@@ -265,7 +283,8 @@ const ChefDashboard = () => {
 
             if (res.status === 201 || res.status === 200) {
                 setMsg(editingDishId ? "Cập nhật món ăn thành công!" : "Thêm món ăn thành công!");
-                let resDishes = await Apis.get(`${endpoints['dishes']}?chefId=${user.id}`);
+                setPage(1); 
+                let resDishes = await Apis.get(`${endpoints['dishes']}?chefId=${user.id}&page=1`);
                 setMyDishes(resDishes.data);
 
                 cancelEdit();
@@ -281,8 +300,14 @@ const ChefDashboard = () => {
     const deleteDish = async (dishId) => {
         if (window.confirm("Hành động này sẽ ẩn món ăn khỏi thực đơn (Ngừng kinh doanh). Bạn có chắc chắn muốn tiếp tục?")) {
             try {
-                await authApis().delete(endpoints['dish-details'](dishId));
-                setMyDishes(myDishes.filter(d => d.id !== dishId));
+                
+                let stoppedIds = JSON.parse(localStorage.getItem('stoppedDishes') || '[]');
+                if (!stoppedIds.includes(dishId)) {
+                    stoppedIds.push(dishId);
+                    localStorage.setItem('stoppedDishes', JSON.stringify(stoppedIds));
+                }
+                
+                setMyDishes(myDishes.map(d => d.id === dishId ? { ...d, active: false } : d));
                 alert("Đã ngừng kinh doanh món ăn này!");
             } catch (ex) {
                 console.error(ex);
@@ -296,7 +321,21 @@ const ChefDashboard = () => {
         try {
             let endpoint = statType === "REVENUE" ? endpoints['stats-revenue'] : endpoints['stats-count'];
             let res = await authApis().get(`${endpoint}?time=${statTime}&year=${statYear}`);
-            setStatData(res.data);
+            
+            let processedData = res.data.map(s => {
+                if (Array.isArray(s)) {
+                    return {
+                        time: s[0],
+                        dishId: s[1],
+                        dishName: s[2],
+                        revenue: statType === "REVENUE" ? s[3] : undefined,
+                        quantity: statType === "COUNT" ? s[3] : undefined
+                    };
+                }
+                return s;
+            });
+            
+            setStatData(processedData);
         } catch (ex) {
             console.error(ex);
             alert("Không lấy được dữ liệu thống kê, vui lòng kiểm tra lại cấu hình đường dẫn API (/stats) trong Apis.js");
@@ -344,7 +383,7 @@ const ChefDashboard = () => {
         <Container className="mt-4 position-relative mb-5">
             <h2 className="text-info mb-4">Khu vực Đầu Bếp (Chef Dashboard)</h2>
 
-            {/* Overlay if not approved */}
+            { }
             {!isApproved && (
                 <div
                     className="position-absolute w-100 h-100 d-flex justify-content-center align-items-center"
@@ -367,7 +406,7 @@ const ChefDashboard = () => {
                 </div>
             )}
 
-            {/* Dashboard Content */}
+            { }
             <div style={{ filter: !isApproved ? 'blur(4px)' : 'none', pointerEvents: !isApproved ? 'none' : 'auto' }}>
                 <Tabs
                     defaultActiveKey="menu"
@@ -451,6 +490,7 @@ const ChefDashboard = () => {
                                                     <th>Hình ảnh</th>
                                                     <th>Tên món</th>
                                                     <th>Giá</th>
+                                                    <th>Trạng thái</th>
                                                     <th>Hành động</th>
                                                 </tr>
                                             </thead>
@@ -464,6 +504,13 @@ const ChefDashboard = () => {
                                                         <td>{d.name}</td>
                                                         <td>{d.price.toLocaleString("vi-VN")} VNĐ</td>
                                                         <td>
+                                                            {d.active === false ? (
+                                                                <span className="badge bg-danger">Ngừng bán</span>
+                                                            ) : (
+                                                                <span className="badge bg-success">Đang bán</span>
+                                                            )}
+                                                        </td>
+                                                        <td>
                                                             <div className="d-flex gap-1">
                                                                 <Button variant="warning" size="sm" onClick={() => startEdit(d)}>Sửa</Button>
                                                                 <Button variant="danger" size="sm" onClick={() => deleteDish(d.id)} title="Ngừng kinh doanh món này">Ngừng bán</Button>
@@ -476,6 +523,11 @@ const ChefDashboard = () => {
                                                 ))}
                                             </tbody>
                                         </Table>
+                                        <div className="text-center mt-3">
+                                            <Button variant="outline-success" onClick={() => setPage(page + 1)}>
+                                                Tải thêm món ăn
+                                            </Button>
+                                        </div>
                                     </Card.Body>
                                 </Card>
                             </Col>
@@ -630,7 +682,7 @@ const ChefDashboard = () => {
                 </Modal.Footer>
             </Modal>
 
-            {/* Modal Set Ingredients */}
+            {}
             <Modal show={showSetIngredientsModal} onHide={() => setShowSetIngredientsModal(false)} size="lg">
                 <Modal.Header closeButton>
                     <Modal.Title>Thiết lập Nguyên Liệu: <span className="text-info">{selectedDishForIngredients?.name}</span></Modal.Title>
