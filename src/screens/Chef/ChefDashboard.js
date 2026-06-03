@@ -325,9 +325,8 @@ const ChefDashboard = () => {
             let processedData = res.data.map(s => {
                 let timeValue = s.time !== undefined ? s.time : (s[0] !== undefined ? s[0] : "");
                 
-                // Fix Week 0 from MySQL: MySQL WEEK() returns 0 for early January. Map it to 1.
-                if (statTime === "WEEK" && timeValue === 0) {
-                    timeValue = 1;
+                if (statTime === "WEEK" && typeof timeValue === 'number') {
+                    timeValue = timeValue + 1;
                 }
 
                 if (Array.isArray(s)) {
